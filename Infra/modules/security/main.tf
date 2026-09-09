@@ -1,7 +1,7 @@
 resource "aws_security_group" "alb_sg" {
   name        = "alb_sg"
   description = "security group for the alb"
-  vpc_id      = aws_vpc.custom_vpc.id
+  vpc_id      = aws_vpc.custom_vpc
 
   tags = {
     Name = "alb_security_group"
