@@ -16,9 +16,9 @@ resource "aws_internet_gateway" "igw_custom" {
 }
 
 resource "aws_subnet" "public_sn" {
-  vpc_id     = aws_vpc.custom_vpc.id
-  cidr_block = var.public_sn_cidr
-  availability_zone = "eu-west-2a"
+  vpc_id                  = aws_vpc.custom_vpc.id
+  cidr_block              = var.public_sn_cidr
+  availability_zone       = "eu-west-2a"
   map_public_ip_on_launch = true
 
   tags = {
@@ -52,9 +52,9 @@ resource "aws_route_table" "custom_routetable" {
 }
 
 resource "aws_subnet" "private_sn" {
-  vpc_id     = aws_vpc.custom_vpc.id
-  cidr_block = var.private_sn_cidr
-  availability_zone = "eu-west-2a"
+  vpc_id                  = aws_vpc.custom_vpc.id
+  cidr_block              = var.private_sn_cidr
+  availability_zone       = "eu-west-2a"
   map_public_ip_on_launch = false
 
   tags = {
@@ -87,7 +87,7 @@ resource "aws_route_table_association" "custom_rta_2" {
 resource "aws_route_table" "private_routetable" {
   vpc_id = aws_vpc.custom_vpc.id
 
-route {
+  route {
     cidr_block     = var.route_table_cidr_block
     nat_gateway_id = aws_nat_gateway.custom_nat.id
   }

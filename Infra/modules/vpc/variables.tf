@@ -11,7 +11,7 @@ variable "private_sn_cidr" {
 }
 
 variable "route_table_cidr_block" {
-  type    = string
+  type = string
 }
 
 variable "public_sn_2_cidr" {

@@ -2,10 +2,10 @@ module "vpc" {
   source = "./modules/vpc"
 
   vpc_cidr               = var.vpc_cidr
-  public_sn_cidr          = var.public_sn_cidr
-  private_sn_cidr          = var.private_sn_cidr
-  public_sn_2_cidr  = var.public_sn_2_cidr
-  private_sn_2_cidr = var.private_sn_2_cidr
+  public_sn_cidr         = var.public_sn_cidr
+  private_sn_cidr        = var.private_sn_cidr
+  public_sn_2_cidr       = var.public_sn_2_cidr
+  private_sn_2_cidr      = var.private_sn_2_cidr
   route_table_cidr_block = var.route_table_cidr_block
 }
 
@@ -32,3 +32,19 @@ module "alb" {
   certificate_arn = module.acm.certificate_arn
 }
 
+module "ecr" {
+  source = "./modules/ecr"
+
+  repository_name = "ecs-assignment"
+}
+
+module "ecs" {
+  source = "./modules/ecs"
+
+  ecr_repository_url    = module.ecr.repository_url
+  vpc_id                = module.vpc.vpc_id
+  private_sn_id         = module.vpc.private_sn_id
+  private_sn_2_id       = module.vpc.private_sn_2_id
+  target_group_arn      = module.alb.target_group_arn
+  alb_security_group_id = module.alb.security_group_id
+}
