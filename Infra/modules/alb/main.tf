@@ -45,7 +45,7 @@ resource "aws_lb" "myapp_lb" {
 
 resource "aws_lb_target_group" "alb_tg" {
   name        = "alb-tg"
-  port        = 3000
+  port        = 80
   protocol    = "HTTP"
   target_type = "ip"
   vpc_id      = var.vpc_id

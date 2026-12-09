@@ -53,8 +53,8 @@ resource "aws_ecs_task_definition" "app" {
 
       portMappings = [
         {
-          containerPort = 3000
-          hostPort      = 3000
+          containerPort = 80
+          hostPort      = 80
           protocol      = "tcp"
         }
       ]
@@ -79,8 +79,8 @@ resource "aws_security_group" "ecs_sg" {
 
   ingress {
     description     = "Allow traffic from ALB"
-    from_port       = 3000
-    to_port         = 3000
+    from_port       = 80
+    to_port         = 80
     protocol        = "tcp"
     security_groups = [var.alb_security_group_id]
   }
@@ -117,7 +117,7 @@ resource "aws_ecs_service" "app" {
   load_balancer {
     target_group_arn = var.target_group_arn
     container_name   = "myapp-container"
-    container_port   = 3000
+    container_port   = 80
   }
 
   depends_on = [

@@ -31,5 +31,12 @@ variable "route_table_cidr_block" {
 
 variable "domain_name" {
   type        = string
-  description = "domain name"
+  description = "Registered domain name"
+  default     = "zakarie-h.com"
+}
+
+variable "app_domain_name" {
+  type        = string
+  description = "Application subdomain"
+  default     = "tm.zakarie-h.com"
 }
