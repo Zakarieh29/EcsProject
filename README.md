@@ -14,7 +14,7 @@ The diagram below illustrates the AWS infrastructure and CI/CD pipeline, includi
 
 ![AWS ECS Fargate Architecture](app/images/aws-ecs-fargate-architecture.png)
 
-> **Architecture Note:** The diagram illustrates a potential multi-AZ architecture. The actual project deployed a single NAT Gateway and one running ECS Fargate task to reduce costs. The additional NAT Gateway and ECS task illustrate potential high-availability improvements.
+> **Architecture Note:** The diagram illustrates a potential multi-AZ architecture. The actual project deployed a single NAT Gateway and one running ECS Fargate task to reduce costs. The additional NAT Gateway and ECS task illustrate potential high availability improvements.
 
 ### How Traffic Flows
 
@@ -76,7 +76,7 @@ The networking infrastructure included:
 - Public and private route tables.
 - Security groups.
 
-The public subnets hosted internet-facing infrastructure, while the private subnets provided an isolated environment for the application containers.
+The public subnets hosted internet facing infrastructure, while the private subnets provided an isolated environment for the application containers.
 
 ### Internet Gateway
 
@@ -102,7 +102,7 @@ Public and private route tables were configured to control how network traffic t
 | Private | 0.0.0.0/0 | NAT Gateway |
 | Public and Private | VPC network | Local |
 
-The public route table directed internet-bound traffic through the Internet Gateway.
+The public route table directed internet bound traffic through the Internet Gateway.
 
 The private route table directed outbound internet traffic through the NAT Gateway.
 
@@ -126,15 +126,15 @@ Security groups were configured to control network access between infrastructure
 
 ### Application Load Balancer (ALB)
 
-An internet-facing Application Load Balancer was deployed across two public subnets.
+An internet facing Application Load Balancer was deployed across two public subnets.
 
 The load balancer was configured with:
 
 - An HTTP listener on port 80.
 - An HTTPS listener on port 443.
-- HTTP-to-HTTPS redirection.
+- HTTP to HTTPS redirection.
 - An ACM TLS certificate.
-- An IP-based target group.
+- An IP based target group.
 - Application health checks.
 
 The Application Load Balancer forwarded incoming requests to healthy ECS tasks running within the private subnets.
@@ -205,7 +205,7 @@ IAM roles and policies were configured to provide the permissions required by EC
 
 GitHub Actions authenticated with AWS using OpenID Connect (OIDC).
 
-This removed the requirement to store long-lived AWS access keys within GitHub.
+This removed the requirement to store long lived AWS access keys within GitHub.
 
 ## Terraform and Infrastructure as Code
 
@@ -522,53 +522,6 @@ Server: nginx
 
 This confirmed that the application was successfully accessible through the configured AWS infrastructure.
 
-## Challenges and Troubleshooting
-
-Throughout the project, several technical challenges were encountered and resolved.
-
-### Terraform Module Dependencies
-
-Infrastructure components depended on resources created by other Terraform modules.
-
-Variables and outputs were used to pass information between modules and establish the required dependencies.
-
-### AWS Region Configuration
-
-The ECR repository was initially located in a different AWS region from the Terraform configuration.
-
-A repository was established in the London region (`eu-west-2`) to maintain consistency across the infrastructure.
-
-### ACM Certificate Validation
-
-Challenges were encountered when configuring DNS validation for the ACM certificate.
-
-The Terraform configuration was updated to correctly process the certificate's domain validation records and create the required Route 53 records.
-
-### Container Port Configuration
-
-The application container port and Application Load Balancer target group port needed to be aligned.
-
-The configuration was updated to ensure that traffic was correctly forwarded to the Nginx web server on port 80.
-
-### GitHub Actions Authentication
-
-GitHub Actions was configured to authenticate with AWS using OpenID Connect (OIDC).
-
-This required configuring an IAM identity provider, IAM role, trust policy and the permissions required by the workflows.
-
-### IAM Permissions
-
-Permission-related issues were encountered during infrastructure management and destruction.
-
-The relevant IAM policies were updated to provide the permissions required by Terraform.
-
-### ECR Repository Destruction
-
-Terraform initially encountered an issue destroying the ECR repository because it contained Docker images.
-
-The existing images were removed, and the Terraform ECR configuration was updated to support repository deletion during infrastructure cleanup.
-
-These challenges provided practical experience in troubleshooting cloud infrastructure and understanding how different AWS services interact.
 
 ## Cost Management and Infrastructure Cleanup
 
@@ -606,19 +559,12 @@ The Terraform state S3 bucket was intentionally retained.
 Potential improvements to this project include:
 
 - Implementing separate development, staging and production environments.
-- Adding automated ECS service redeployment to the application pipeline.
 - Implementing manual approval stages for production deployments.
 - Configuring ECS Service Auto Scaling.
 - Deploying multiple ECS tasks across Availability Zones.
 - Deploying a NAT Gateway in each Availability Zone for improved resilience.
-- Implementing blue-green deployments.
-- Adding automated application testing.
 - Adding container vulnerability scanning to the CI/CD pipeline.
-- Configuring CloudWatch alarms and monitoring dashboards.
-- Implementing AWS WAF for additional application protection.
-- Further refining IAM permissions using the principle of least privilege.
 - Implementing Terraform state locking.
-- Exploring VPC endpoints to reduce NAT Gateway dependency.
 
 ## Skills Demonstrated
 
