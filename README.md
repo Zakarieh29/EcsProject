@@ -1,5 +1,3 @@
-
-````markdown
 # AWS ECS Fargate Deployment Project
 
 ## Project Overview
@@ -12,24 +10,24 @@ The application was successfully deployed, tested and accessed over HTTPS before
 
 ## Architecture
 
-The diagram below illustrates the AWS architecture and CI/CD pipeline, including the networking, container orchestration, security and monitoring services involved.
+The diagram below illustrates the AWS infrastructure and CI/CD pipeline, including networking, container orchestration, security and monitoring services.
 
 ![AWS ECS Fargate Architecture](docs/images/aws-ecs-fargate-architecture.png)
 
-> The architecture diagram illustrates a potential multi-AZ design. The actual project deployed a single NAT Gateway and one running ECS Fargate task to reduce costs. A second NAT Gateway is illustrated as a potential high-availability improvement.
+> **Architecture Note:** The diagram illustrates a potential multi-AZ architecture. The actual project deployed a single NAT Gateway and one running ECS Fargate task to reduce costs. The additional NAT Gateway and ECS task illustrate potential high-availability improvements.
 
 ### How Traffic Flows
 
-1. A user accesses the application through its domain name.
+1. A user accesses the application through its custom domain.
 2. Amazon Route 53 resolves the domain to the Application Load Balancer.
-3. HTTPS traffic reaches the public-facing Application Load Balancer through the Internet Gateway.
+3. Incoming HTTPS traffic reaches the Application Load Balancer through the Internet Gateway.
 4. The Application Load Balancer uses a TLS certificate provided by AWS Certificate Manager.
-5. The load balancer terminates HTTPS and forwards HTTP traffic to the registered targets on port 80.
+5. The load balancer terminates HTTPS and forwards HTTP traffic to registered targets on port 80.
 6. The ECS Fargate task running in a private subnet receives the request.
 7. Nginx serves the web application from inside the Docker container.
 8. The response is returned to the user through the Application Load Balancer.
 
-The NAT Gateway is used for outbound connectivity from private subnets, not for incoming website traffic.
+The NAT Gateway provides outbound internet connectivity for resources within private subnets. It is not used for incoming website traffic.
 
 ## Technologies Used
 
@@ -45,10 +43,10 @@ The NAT Gateway is used for outbound connectivity from private subnets, not for 
 | Node.js | Application build environment |
 | Amazon VPC | Network isolation |
 | Internet Gateway | Public internet connectivity |
-| NAT Gateway | Outbound internet access for private resources |
+| NAT Gateway | Outbound internet connectivity |
 | Application Load Balancer | Application traffic distribution |
 | Amazon Route 53 | DNS management |
-| AWS Certificate Manager | SSL/TLS certificate management |
+| AWS Certificate Manager | TLS certificate management |
 | Amazon CloudWatch | Container logging |
 | Amazon S3 | Remote Terraform state storage |
 | AWS IAM | Identity and access management |
@@ -59,7 +57,9 @@ The NAT Gateway is used for outbound connectivity from private subnets, not for 
 
 ## AWS Infrastructure
 
-The infrastructure was provisioned using Terraform and organised into reusable modules, with each module responsible for a specific part of the environment.
+The infrastructure was deployed in the AWS London region (`eu-west-2`) using Terraform.
+
+Each infrastructure component was organised into a reusable Terraform module.
 
 ### Virtual Private Cloud (VPC)
 
@@ -76,21 +76,21 @@ The networking infrastructure included:
 - Public and private route tables.
 - Security groups.
 
-The public subnets were used for internet-facing resources, while the private subnets were used to host the application containers.
+The public subnets hosted internet-facing infrastructure, while the private subnets provided an isolated environment for the application containers.
 
 ### Internet Gateway
 
-An Internet Gateway was attached to the VPC to provide connectivity between the public subnets and the internet.
+An Internet Gateway was attached to the VPC to provide connectivity between the VPC and the internet.
 
 This allowed users to access the internet-facing Application Load Balancer.
 
 ### NAT Gateway
 
-A NAT Gateway was deployed in a public subnet to allow resources within the private subnets to initiate outbound internet connections.
+A NAT Gateway was deployed within a public subnet to provide outbound internet connectivity for resources running in private subnets.
 
-This allowed ECS Fargate tasks to communicate with external services and AWS public service endpoints without requiring public IP addresses.
+This allowed ECS Fargate tasks to communicate with AWS service endpoints without requiring public IP addresses.
 
-A single NAT Gateway was used to reduce infrastructure costs.
+A single NAT Gateway was deployed to reduce infrastructure costs.
 
 ### Route Tables
 
@@ -102,13 +102,31 @@ Public and private route tables were configured to control how network traffic t
 | Private | 0.0.0.0/0 | NAT Gateway |
 | Public and Private | VPC network | Local |
 
-The public route table provided internet connectivity through the Internet Gateway.
+The public route table directed internet-bound traffic through the Internet Gateway.
 
-The private route table allowed outbound internet connectivity through the NAT Gateway while keeping application containers inaccessible directly from the internet.
+The private route table directed outbound internet traffic through the NAT Gateway.
+
+Local routes allowed resources within the VPC to communicate with each other.
+
+### Security Groups
+
+Security groups were configured to control network access between infrastructure components.
+
+**Application Load Balancer Security Group:**
+
+- Allowed inbound HTTP traffic on port 80.
+- Allowed inbound HTTPS traffic on port 443.
+- Allowed outbound traffic.
+
+**ECS Security Group:**
+
+- Allowed inbound traffic on port 80 from the Application Load Balancer security group.
+- Allowed outbound traffic.
+- Prevented direct inbound access from the public internet.
 
 ### Application Load Balancer (ALB)
 
-An internet-facing Application Load Balancer was deployed across the public subnets.
+An internet-facing Application Load Balancer was deployed across two public subnets.
 
 The load balancer was configured with:
 
@@ -116,7 +134,7 @@ The load balancer was configured with:
 - An HTTPS listener on port 443.
 - HTTP-to-HTTPS redirection.
 - An ACM TLS certificate.
-- A target group.
+- An IP-based target group.
 - Application health checks.
 
 The Application Load Balancer forwarded incoming requests to healthy ECS tasks running within the private subnets.
@@ -134,10 +152,20 @@ The ECS infrastructure included:
 - An ECS service.
 - An ECS task execution IAM role.
 - Private subnet placement.
-- Integration with the Application Load Balancer.
+- Application Load Balancer integration.
 - CloudWatch logging.
 
 The ECS service maintained the desired number of running application tasks.
+
+| ECS Configuration | Value |
+|---|---|
+| Launch Type | Fargate |
+| CPU | 256 units (0.25 vCPU) |
+| Memory | 512 MiB |
+| Desired Task Count | 1 |
+| Network Mode | awsvpc |
+| Container Port | 80 |
+| Public IP | Disabled |
 
 ### Amazon Elastic Container Registry (ECR)
 
@@ -151,7 +179,7 @@ When an ECS task was started, it retrieved the application image from the ECR re
 
 Amazon Route 53 was used to manage DNS records for the application.
 
-A hosted zone and DNS records were configured to direct the application domain to the Application Load Balancer.
+A hosted zone and an alias record were configured to direct the application domain to the Application Load Balancer.
 
 This allowed users to access the application using a custom domain instead of the default AWS load balancer DNS address.
 
@@ -161,11 +189,13 @@ AWS Certificate Manager was used to provision and manage the TLS certificate for
 
 The certificate was validated using DNS records in Route 53 and attached to the HTTPS listener on the Application Load Balancer.
 
-This provided encrypted communication between users and the application load balancer.
+This provided encrypted communication between users and the load balancer.
 
 ### Amazon CloudWatch
 
 Amazon CloudWatch was configured to collect logs generated by the application containers.
+
+The log group was configured with a retention period of seven days.
 
 This provided visibility into application activity and supported troubleshooting.
 
@@ -181,7 +211,7 @@ This removed the requirement to store long-lived AWS access keys within GitHub.
 
 Terraform was used to provision, configure and manage the AWS infrastructure.
 
-The infrastructure was organised into reusable modules to improve maintainability, readability and scalability.
+The infrastructure was organised into reusable modules to improve maintainability, readability and reusability.
 
 ### Terraform Directory Structure
 
@@ -252,7 +282,7 @@ The backend was configured with:
 
 Using remote state allows Terraform to access infrastructure state from different environments, including GitHub Actions.
 
-The S3 state bucket was retained after the infrastructure was destroyed.
+The S3 state bucket was intentionally retained after the infrastructure was destroyed.
 
 ## Docker and Application Containerisation
 
@@ -273,6 +303,27 @@ A multi-stage Docker build was implemented to separate the application build env
 - Exposed port 80.
 - Served the application using Nginx.
 
+### Docker Build Process
+
+```mermaid
+flowchart LR
+    A["Application Source Code"] --> B["Node.js Build Stage"]
+    B --> C["Compiled Application"]
+    C --> D["Nginx Runtime Image"]
+    D --> E["Final Docker Image"]
+    E --> F["Amazon ECR"]
+
+    classDef source fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef build fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef docker fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    classDef aws fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+
+    class A source
+    class B,C build
+    class D,E docker
+    class F aws
+```
+
 ### Benefits of Multi-Stage Builds
 
 - Smaller final container images.
@@ -285,9 +336,9 @@ A multi-stage Docker build was implemented to separate the application build env
 
 GitHub Actions was used to automate infrastructure validation, container image builds and infrastructure destruction.
 
-Three separate workflows were created to provide greater control over the infrastructure and application lifecycle.
+Three main workflows were created to provide greater control over the infrastructure and application lifecycle.
 
-### CI/CD Workflow Overview
+### CI/CD Architecture
 
 ```mermaid
 flowchart LR
@@ -298,7 +349,7 @@ flowchart LR
     E --> F["Amazon ECS / Fargate"]
 
     C -.-> G["AWS IAM / OIDC"]
-    G -.-> E
+    G -.-> C
 
     classDef developer fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
     classDef github fill:#f3f4f6,stroke:#374151,color:#111827
@@ -331,7 +382,7 @@ The workflow performs:
 
 The workflow does not automatically apply infrastructure changes.
 
-This provides an opportunity to review proposed changes before deploying infrastructure.
+This provides an opportunity to review proposed infrastructure changes before deployment.
 
 ### 2. Application CI/CD Workflow
 
@@ -360,7 +411,7 @@ The workflow does not automatically force an ECS service redeployment after publ
 
 This workflow was created to automate infrastructure cleanup.
 
-The workflow requires manual execution and confirmation before destroying infrastructure.
+The workflow requires manual execution and a confirmation input of `DESTROY` before proceeding.
 
 The workflow performs:
 
@@ -380,6 +431,7 @@ Several security practices were implemented throughout the project.
 - Application containers were deployed within private subnets.
 - ECS tasks did not require public IP addresses.
 - Security groups controlled network access.
+- ECS inbound traffic was restricted to the Application Load Balancer.
 - HTTPS was configured using AWS Certificate Manager.
 - HTTP requests were redirected to HTTPS.
 - GitHub Actions authenticated using OIDC.
@@ -393,9 +445,11 @@ The application was successfully deployed and accessed using the following URL:
 
 **https://tm.zakarie-h.com**
 
-The custom domain was configured using Amazon Route 53, with an SSL/TLS certificate provided by AWS Certificate Manager.
+The custom domain was configured using Amazon Route 53, with a TLS certificate provided by AWS Certificate Manager.
 
 The Application Load Balancer handled HTTPS traffic and forwarded requests to the application container.
+
+> The application is currently offline because the infrastructure was destroyed after successful testing.
 
 ## Project Screenshots
 
@@ -472,18 +526,47 @@ This confirmed that the application was successfully accessible through the conf
 
 Throughout the project, several technical challenges were encountered and resolved.
 
-These included:
+### Terraform Module Dependencies
 
-- Configuring Terraform module dependencies.
-- Managing Terraform state and existing AWS resources.
-- Configuring DNS records and domain validation.
-- Resolving ACM certificate validation issues.
-- Aligning the application container port with the ALB target group.
-- Configuring GitHub Actions authentication using OIDC.
-- Troubleshooting AWS IAM permissions.
-- Managing container images stored in Amazon ECR.
-- Resolving infrastructure destruction issues.
-- Identifying and removing unused AWS resources.
+Infrastructure components depended on resources created by other Terraform modules.
+
+Variables and outputs were used to pass information between modules and establish the required dependencies.
+
+### AWS Region Configuration
+
+The ECR repository was initially located in a different AWS region from the Terraform configuration.
+
+The repository was moved to the London region (`eu-west-2`) to maintain consistency across the infrastructure.
+
+### ACM Certificate Validation
+
+Challenges were encountered when configuring DNS validation for the ACM certificate.
+
+The Terraform configuration was updated to correctly process the certificate's domain validation records and create the required Route 53 records.
+
+### Container Port Configuration
+
+The application container port and Application Load Balancer target group port needed to be aligned.
+
+The configuration was updated to ensure that traffic was correctly forwarded to the Nginx web server on port 80.
+
+### GitHub Actions Authentication
+
+GitHub Actions was configured to authenticate with AWS using OpenID Connect (OIDC).
+
+This required configuring an IAM identity provider, IAM role, trust policy and the permissions required by the workflows.
+
+### IAM Permissions
+
+Permission-related issues were encountered during infrastructure management and destruction.
+
+The relevant IAM policies were updated to provide the permissions required by Terraform.
+
+### ECR Repository Destruction
+
+Terraform initially encountered an issue destroying the ECR repository because it contained Docker images.
+
+The existing images were removed, and the Terraform ECR configuration was updated to support repository deletion during infrastructure cleanup.
 
 These challenges provided practical experience in troubleshooting cloud infrastructure and understanding how different AWS services interact.
 
@@ -535,15 +618,19 @@ Potential improvements to this project include:
 - Implementing AWS WAF for additional application protection.
 - Further refining IAM permissions using the principle of least privilege.
 - Implementing Terraform state locking.
+- Exploring VPC endpoints to reduce NAT Gateway dependency.
 
 ## Skills Demonstrated
 
 This project provided hands-on experience with:
 
-- AWS Cloud Infrastructure.
+- AWS cloud infrastructure.
 - Infrastructure as Code.
 - Terraform module development.
 - Cloud networking.
+- VPC architecture.
+- Public and private subnet configuration.
+- Route tables and network gateways.
 - Containerisation.
 - Container orchestration.
 - CI/CD pipeline development.
@@ -563,5 +650,4 @@ This project strengthened my understanding of how cloud infrastructure, networki
 
 It also provided practical experience in building and troubleshooting infrastructure using tools and practices commonly found in Cloud Engineering and DevOps environments.
 
-The project demonstrates the infrastructure lifecycle, from provisioning and application deployment through to testing, troubleshooting and automated infrastructure cleanup.
-````
+The project demonstrates the complete infrastructure lifecycle, from provisioning and application deployment through to testing, troubleshooting and automated infrastructure cleanup.
