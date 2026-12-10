@@ -12,7 +12,7 @@ The application was successfully deployed, tested and accessed over HTTPS before
 
 The diagram below illustrates the AWS infrastructure and CI/CD pipeline, including networking, container orchestration, security and monitoring services.
 
-![AWS ECS Fargate Architecture](docs/images/aws-ecs-fargate-architecture.png)
+![AWS ECS Fargate Architecture](app/images/aws-ecs-fargate-architecture.png)
 
 > **Architecture Note:** The diagram illustrates a potential multi-AZ architecture. The actual project deployed a single NAT Gateway and one running ECS Fargate task to reduce costs. The additional NAT Gateway and ECS task illustrate potential high-availability improvements.
 
@@ -346,10 +346,10 @@ flowchart LR
     B --> C["GitHub Actions"]
     C --> D["Docker Build"]
     D --> E["Amazon ECR"]
-    E --> F["Amazon ECS / Fargate"]
+    E -->|"Image retrieved when a task starts"| F["Amazon ECS / Fargate"]
 
     C -.-> G["AWS IAM / OIDC"]
-    G -.-> C
+    G -.->|"Temporary credentials"| C
 
     classDef developer fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
     classDef github fill:#f3f4f6,stroke:#374151,color:#111827
@@ -459,31 +459,31 @@ The following screenshots provide evidence of the successful application deploym
 
 The application successfully running on AWS ECS Fargate and accessible through its custom domain using HTTPS.
 
-![Live Application](docs/images/website-live.png)
+![Live Application](app/images/website-live.png)
 
 ### AWS Certificate Manager
 
 The successfully issued and validated TLS certificate used by the Application Load Balancer.
 
-![AWS Certificate Manager](docs/images/acm-certificate.png)
+![AWS Certificate Manager](app/images/acm-certificate.png)
 
 ### Terraform CI Workflow
 
 The Terraform CI workflow successfully completing infrastructure validation and planning.
 
-![Terraform CI Workflow](docs/images/terraform-ci-success.png)
+![Terraform CI Workflow](app/images/terraform-ci-success.png)
 
 ### Application CI/CD Workflow
 
 The application workflow successfully building and pushing the Docker image to Amazon ECR.
 
-![Application CI/CD Workflow](docs/images/app-ci-cd-success.png)
+![Application CI/CD Workflow](app/images/app-ci-cd-success.png)
 
 ### Terraform Destroy Workflow
 
 The Terraform Destroy workflow successfully removing the deployed infrastructure.
 
-![Terraform Destroy Workflow](docs/images/terraform-destroy-success.png)
+![Terraform Destroy Workflow](app/images/terraform-destroy-success.png)
 
 ## Deployment and Testing
 
@@ -536,7 +536,7 @@ Variables and outputs were used to pass information between modules and establis
 
 The ECR repository was initially located in a different AWS region from the Terraform configuration.
 
-The repository was moved to the London region (`eu-west-2`) to maintain consistency across the infrastructure.
+A repository was established in the London region (`eu-west-2`) to maintain consistency across the infrastructure.
 
 ### ACM Certificate Validation
 
@@ -650,4 +650,4 @@ This project strengthened my understanding of how cloud infrastructure, networki
 
 It also provided practical experience in building and troubleshooting infrastructure using tools and practices commonly found in Cloud Engineering and DevOps environments.
 
-The project demonstrates the complete infrastructure lifecycle, from provisioning and application deployment through to testing, troubleshooting and automated infrastructure cleanup.
+The project demonstrates the infrastructure lifecycle, from provisioning and application deployment through to testing, troubleshooting and automated infrastructure cleanup.
