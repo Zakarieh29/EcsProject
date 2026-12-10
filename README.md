@@ -18,16 +18,17 @@ This diagram shows what happened when someone visited the website.
 
 ```mermaid
 flowchart TB
-    User(["User / Web Browser"])
-    DNS["Amazon Route 53<br/>Resolves the domain"]
-    ALB["Application Load Balancer<br/>Public subnets"]
-    ACM["AWS Certificate Manager<br/>HTTPS certificate"]
-    TG["Target Group<br/>Forwards traffic to port 80"]
-    ECS["Amazon ECS Service<br/>AWS Fargate"]
-    Container["Docker Container<br/>Nginx"]
-    App["Web Application"]
+    User(["👤 User / Web Browser"])
+    DNS["🌐 Amazon Route 53<br/>Resolves the domain"]
+    ALB["⚖️ Application Load Balancer<br/>Public subnets"]
+    ACM["🔒 AWS Certificate Manager<br/>HTTPS certificate"]
+    TG["🎯 Target Group<br/>Forwards traffic to port 80"]
+    ECS["☁️ Amazon ECS Service<br/>AWS Fargate"]
+    Container["🐳 Docker Container<br/>Nginx"]
+    App["💻 Web Application"]
 
-    subgraph VPC["Amazon VPC"]
+    subgraph VPC["🛜 Amazon VPC"]
+        direction TB
         subgraph Public["Public Subnets"]
             ALB
         end
@@ -48,6 +49,24 @@ flowchart TB
     TG --> ECS
     ECS --> Container
     Container --> App
+
+    classDef user fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:2px
+    classDef dns fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:2px
+    classDef network fill:#ffedd5,stroke:#ea580c,color:#7c2d12,stroke-width:2px
+    classDef security fill:#dcfce7,stroke:#16a34a,color:#14532d,stroke-width:2px
+    classDef compute fill:#ede9fe,stroke:#7c3aed,color:#4c1d95,stroke-width:2px
+    classDef app fill:#fce7f3,stroke:#db2777,color:#831843,stroke-width:2px
+
+    class User user
+    class DNS dns
+    class ALB,TG network
+    class ACM security
+    class ECS compute
+    class Container,App app
+
+    style VPC fill:#f1f5f9,stroke:#64748b,stroke-width:2px
+    style Public fill:#fff7ed,stroke:#ea580c,stroke-width:2px
+    style Private fill:#f5f3ff,stroke:#7c3aed,stroke-width:2px
 ```
 
 **How the request flows:**
@@ -66,13 +85,13 @@ This diagram shows how the application image was built and uploaded to AWS.
 
 ```mermaid
 flowchart LR
-    Developer["Developer"]
-    GitHub["GitHub Repository"]
-    Actions["GitHub Actions<br/>Build workflow"]
-    Docker["Docker Image"]
-    ECR["Amazon ECR"]
-    ECS["Amazon ECS / Fargate"]
-    App["Running Application"]
+    Developer["👨‍💻 Developer"]
+    GitHub["📁 GitHub Repository"]
+    Actions["⚙️ GitHub Actions<br/>Build workflow"]
+    Docker["🐳 Docker Image"]
+    ECR["📦 Amazon ECR"]
+    ECS["☁️ Amazon ECS / Fargate"]
+    App["🚀 Running Application"]
 
     Developer -->|"Push code"| GitHub
     GitHub -->|"Triggers workflow"| Actions
@@ -80,7 +99,31 @@ flowchart LR
     Docker -->|"Pushes image"| ECR
     ECR -->|"Image pulled by ECS"| ECS
     ECS --> App
+
+    classDef developer fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:2px
+    classDef source fill:#f3e8ff,stroke:#9333ea,color:#581c87,stroke-width:2px
+    classDef automation fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:2px
+    classDef container fill:#ffedd5,stroke:#ea580c,color:#7c2d12,stroke-width:2px
+    classDef registry fill:#dcfce7,stroke:#16a34a,color:#14532d,stroke-width:2px
+    classDef deployment fill:#ede9fe,stroke:#7c3aed,color:#4c1d95,stroke-width:2px
+    classDef running fill:#fce7f3,stroke:#db2777,color:#831843,stroke-width:2px
+
+    class Developer developer
+    class GitHub source
+    class Actions automation
+    class Docker container
+    class ECR registry
+    class ECS deployment
+    class App running
 ```
+
+**How the deployment flow works:**
+
+1. Code is pushed to the GitHub repository.
+2. GitHub Actions starts the application build workflow.
+3. Docker builds the application image.
+4. The workflow authenticates with AWS and pushes the image to Amazon ECR.
+5. ECS can pull the image from ECR when deploying a task.
 
 ## Technologies Used
 
