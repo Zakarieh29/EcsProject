@@ -10,159 +10,60 @@ The application was successfully deployed and tested using HTTPS. Once testing w
 
 ## Architecture
 
-The following diagrams illustrate the AWS infrastructure and deployment process.
+The diagram below illustrates the AWS infrastructure used to deploy the application, including the VPC, Availability Zones, public and private subnets, and the AWS services involved.
 
-### 1. AWS Infrastructure Architecture
+![AWS ECS Fargate Architecture](docs/images/aws-ecs-fargate-architecture.png)
 
-This diagram follows a conventional AWS architecture layout, showing the AWS Region, VPC, Availability Zones, public and private subnets, and the main AWS services.
-
-```mermaid id="awsarch1"
-flowchart TB
-    User(["👤 User / Web Browser"])
-    Internet(("Internet"))
-
-    subgraph AWS["☁️ AWS Cloud"]
-        direction TB
-
-        Route53["Amazon Route 53<br/>DNS"]
-        
-        subgraph Region["AWS Region: eu-west-2 (London)"]
-            direction TB
-
-            ACM["AWS Certificate Manager<br/>TLS Certificate"]
-
-            subgraph VPC["Amazon VPC - 10.0.0.0/16"]
-                direction TB
-
-                IGW["Internet Gateway"]
-
-                subgraph AZA["Availability Zone A"]
-                    direction TB
-                    subgraph PublicA["Public Subnet"]
-                        ALB["Application Load Balancer"]
-                        NAT["NAT Gateway"]
-                    end
-                    subgraph PrivateA["Private Subnet"]
-                        TaskA["ECS Fargate Task<br/>Docker / Nginx"]
-                    end
-                end
-
-                subgraph AZB["Availability Zone B"]
-                    direction TB
-                    subgraph PublicB["Public Subnet"]
-                        PublicBNote["Public subnet<br/>Load balancer availability"]
-                    end
-                    subgraph PrivateB["Private Subnet"]
-                        TaskB["Private subnet<br/>Available for ECS scaling"]
-                    end
-                end
-
-                TG["ALB Target Group<br/>Container port 80"]
-            end
-
-            ECR[("Amazon ECR<br/>Docker Image")]
-            CW[("Amazon CloudWatch<br/>Container Logs")]
-        end
-    end
-
-    User --> Internet
-    Internet --> Route53
-    Route53 -->|"DNS resolves to ALB"| ALB
-    Internet --> IGW
-    IGW --> ALB
-    ACM -.->|"HTTPS certificate"| ALB
-    ALB -->|"HTTP traffic"| TG
-    TG --> TaskA
-    ECR -.->|"Pulls container image"| TaskA
-    TaskA -->|"Application logs"| CW
-    NAT -.->|"Outbound internet access"| IGW
-
-    classDef user fill:#ffffff,stroke:#232f3e,color:#232f3e,stroke-width:2px
-    classDef network fill:#fce3cf,stroke:#ec7211,color:#232f3e,stroke-width:2px
-    classDef compute fill:#e6d5f7,stroke:#8c4fff,color:#232f3e,stroke-width:2px
-    classDef storage fill:#d1f2eb,stroke:#1d8102,color:#232f3e,stroke-width:2px
-    classDef security fill:#d5e8ff,stroke:#147eba,color:#232f3e,stroke-width:2px
-    classDef note fill:#f2f3f3,stroke:#879596,color:#232f3e,stroke-width:1px
-
-    class User,Internet user
-    class Route53,IGW,ALB,NAT,TG network
-    class TaskA compute
-    class ECR,CW storage
-    class ACM security
-    class PublicBNote,TaskB note
-
-    style AWS fill:#ffffff,stroke:#232f3e,stroke-width:3px
-    style Region fill:#f7faff,stroke:#527fff,stroke-width:2px
-    style VPC fill:#fff8f0,stroke:#ec7211,stroke-width:3px
-    style AZA fill:#ffffff,stroke:#879596,stroke-width:1px
-    style AZB fill:#ffffff,stroke:#879596,stroke-width:1px
-    style PublicA fill:#fff3e8,stroke:#ec7211,stroke-width:1px
-    style PublicB fill:#fff3e8,stroke:#ec7211,stroke-width:1px
-    style PrivateA fill:#f4edff,stroke:#8c4fff,stroke-width:1px
-    style PrivateB fill:#f4edff,stroke:#8c4fff,stroke-width:1px
-```
-
-**How the architecture works:**
+### How the Architecture Works
 
 1. A user accesses the application through its domain name.
 2. Amazon Route 53 resolves the domain to the Application Load Balancer.
 3. The Internet Gateway provides internet connectivity to the public-facing load balancer.
-4. The ALB uses the ACM certificate to establish a secure HTTPS connection.
-5. The ALB forwards HTTP traffic to the target group on port 80.
-6. The target group routes traffic to the ECS Fargate task in a private subnet.
-7. The ECS task runs the Docker container, which uses Nginx to serve the application.
+4. The Application Load Balancer uses the AWS Certificate Manager certificate to establish a secure HTTPS connection.
+5. The load balancer forwards HTTP traffic to the target group on port 80.
+6. The target group routes traffic to the ECS Fargate task running in a private subnet.
+7. The ECS task runs the Docker container, which uses Nginx to serve the web application.
 8. The container sends its logs to Amazon CloudWatch.
 9. Amazon ECR stores the Docker image that ECS pulls when starting a task.
 
-The VPC was configured across two Availability Zones, with public and private subnets in each. The deployed ECS service used private networking, while the Application Load Balancer was publicly accessible.
+The VPC was configured across two Availability Zones, with public and private subnets in each. The Application Load Balancer was publicly accessible, while the ECS service used private networking.
 
-### 2. CI/CD Deployment Architecture
+## CI/CD Architecture
 
-This diagram shows how GitHub Actions automated the application image build and upload process.
+The following diagram illustrates how GitHub Actions was used to build the Docker image and push it to Amazon ECR.
 
-```mermaid id="awsarch2"
-flowchart LR
-    Developer(["Developer"])
-    
-    subgraph GitHub["GitHub"]
-        Repo["GitHub Repository"]
-        Actions["GitHub Actions"]
-        OIDC["GitHub OIDC<br/>Authentication"]
-    end
-
-    subgraph AWS["AWS Cloud"]
-        IAM["AWS IAM Role"]
-        ECR[("Amazon ECR<br/>Docker Image Repository")]
-        ECS["Amazon ECS<br/>AWS Fargate"]
-        App["Running Application"]
-    end
-
-    Developer -->|"Git push"| Repo
-    Repo -->|"Workflow trigger"| Actions
-    Actions -->|"Authenticate"| OIDC
-    OIDC -->|"Assume role"| IAM
-    Actions -->|"Build Docker image"| Docker["Docker Build"]
-    Docker -->|"Push image"| ECR
-    ECR -->|"Pull image"| ECS
-    ECS --> App
-
-    classDef developer fill:#ffffff,stroke:#232f3e,color:#232f3e,stroke-width:2px
-    classDef github fill:#e6e8eb,stroke:#6b7280,color:#232f3e,stroke-width:2px
-    classDef security fill:#d5e8ff,stroke:#147eba,color:#232f3e,stroke-width:2px
-    classDef container fill:#d1f2eb,stroke:#1d8102,color:#232f3e,stroke-width:2px
-    classDef compute fill:#e6d5f7,stroke:#8c4fff,color:#232f3e,stroke-width:2px
-
-    class Developer developer
-    class Repo,Actions,Docker github
-    class OIDC,IAM security
-    class ECR container
-    class ECS,App compute
-
-    style GitHub fill:#f8f9fa,stroke:#6b7280,stroke-width:2px
-    style AWS fill:#fff8f0,stroke:#ec7211,stroke-width:2px
+```text
+Developer
+    |
+    | Push code
+    v
+GitHub Repository
+    |
+    | Triggers workflow
+    v
+GitHub Actions
+    |
+    | Authenticate using OIDC
+    v
+AWS IAM Role
+    |
+    | Build Docker image
+    v
+Docker
+    |
+    | Push image
+    v
+Amazon ECR
+    |
+    | ECS pulls image
+    v
+Amazon ECS / Fargate
+    |
+    v
+Application
 ```
 
-**How the deployment process works:**
+### How the Deployment Process Works
 
 1. Code is pushed to the GitHub repository.
 2. GitHub Actions starts the application build workflow.
@@ -171,51 +72,6 @@ flowchart LR
 5. Docker builds the application image.
 6. The image is pushed to Amazon ECR.
 7. Amazon ECS can pull the image when deploying a task.
-
-### 3. Terraform Infrastructure Structure
-
-Terraform was organised into reusable modules, with each module responsible for a specific part of the AWS infrastructure.
-
-```text
-Infra/
-│
-├── main.tf
-├── variables.tf
-├── outputs.tf
-├── providers.tf
-├── backend.tf
-│
-└── modules/
-    ├── vpc/
-    │   ├── main.tf
-    │   ├── variables.tf
-    │   └── outputs.tf
-    │
-    ├── route53/
-    │   ├── main.tf
-    │   ├── variables.tf
-    │   └── outputs.tf
-    │
-    ├── acm/
-    │   ├── main.tf
-    │   ├── variables.tf
-    │   └── outputs.tf
-    │
-    ├── alb/
-    │   ├── main.tf
-    │   ├── variables.tf
-    │   └── outputs.tf
-    │
-    ├── ecr/
-    │   ├── main.tf
-    │   ├── variables.tf
-    │   └── outputs.tf
-    │
-    └── ecs/
-        ├── main.tf
-        ├── variables.tf
-        └── outputs.tf
-```
 
 ## Technologies Used
 
@@ -278,6 +134,67 @@ The infrastructure was provisioned using Terraform and split into reusable modul
 - Configured DNS records to point the application domain to the load balancer.
 - Requested and validated an SSL/TLS certificate using AWS Certificate Manager.
 - Configured HTTPS access to the application.
+
+## Terraform Structure
+
+The Terraform configuration was organised into modules to keep the infrastructure manageable and reusable.
+
+```text
+Infra/
+│
+├── main.tf
+├── variables.tf
+├── outputs.tf
+├── providers.tf
+├── backend.tf
+│
+└── modules/
+    ├── vpc/
+    │   ├── main.tf
+    │   ├── variables.tf
+    │   └── outputs.tf
+    │
+    ├── route53/
+    │   ├── main.tf
+    │   ├── variables.tf
+    │   └── outputs.tf
+    │
+    ├── acm/
+    │   ├── main.tf
+    │   ├── variables.tf
+    │   └── outputs.tf
+    │
+    ├── alb/
+    │   ├── main.tf
+    │   ├── variables.tf
+    │   └── outputs.tf
+    │
+    ├── ecr/
+    │   ├── main.tf
+    │   ├── variables.tf
+    │   └── outputs.tf
+    │
+    └── ecs/
+        ├── main.tf
+        ├── variables.tf
+        └── outputs.tf
+```
+
+Each module manages a separate part of the AWS infrastructure. The root Terraform configuration connects the modules together using variables and outputs.
+
+### Remote Terraform State
+
+Terraform state was stored remotely in an Amazon S3 bucket.
+
+This allowed the Terraform state to be retained separately from the infrastructure being managed.
+
+The S3 backend was configured with:
+
+- Remote state storage.
+- Bucket versioning.
+- Server-side encryption using SSE-S3.
+
+The state bucket was retained after the infrastructure was destroyed.
 
 ## Docker
 
@@ -409,6 +326,8 @@ Example command used to test the website:
 ```bash
 curl -I https://tm.zakarie-h.com
 ```
+
+The command returned an HTTP 200 response, confirming that the application was accessible.
 
 ## Infrastructure Cleanup
 
